@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["id", "name", "price", "category", "stock"],
+  "properties": {
+    "id": { "type": "integer" },
+    "name": { "type": "string" },
+    "price": { "type": "number" },
+    "category": { "type": "string" },
+    "stock": { "type": "integer" }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "required": ["orderId", "userId", "items", "total", "status", "createdAt"],
+  "properties": {
+    "orderId": { "type": "string" },
+    "userId": { "type": "integer" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["productId", "name", "price", "quantity"],
+        "properties": {
+          "productId": { "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "type": "number" },
+          "quantity": { "type": "integer" }
+        }
+      }
+    },
+    "total": { "type": "number" },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "paid", "shipped", "delivered", "cancelled"]
+    },
+    "createdAt": { "type": "string" }
+  }
+}

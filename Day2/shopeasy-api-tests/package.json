@@ -1,0 +1,14 @@
+{
+  "name": "shopeasy-api-tests",
+  "version": "1.0.0",
+  "description": "API Testing Challenge - ShopEasy E-Commerce API (Day 2)",
+  "scripts": {
+    "test": "newman run shopeasy-collection.json -e shopeasy-environment.json -r cli,htmlextra --reporter-htmlextra-export reports/shopeasy-report.html --reporter-htmlextra-title \"ShopEasy API Test Report\"",
+    "test:data-cart": "newman run shopeasy-collection.json -e shopeasy-environment.json -d data/cart-items.csv --folder \"Data-Driven Tests\" -r cli,htmlextra --reporter-htmlextra-export reports/data-driven-cart-report.html --reporter-htmlextra-title \"Data-Driven Cart Tests\"",
+    "test:data-users": "newman run shopeasy-collection.json -e shopeasy-environment.json -d data/users.csv --folder \"Data-Driven Tests\" -r cli,htmlextra --reporter-htmlextra-export reports/data-driven-users-report.html --reporter-htmlextra-title \"Data-Driven User Tests\""
+  },
+  "devDependencies": {
+    "newman": "^6.1.0",
+    "newman-reporter-htmlextra": "^1.23.0"
+  }
+}

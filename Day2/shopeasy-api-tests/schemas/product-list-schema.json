@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["total", "page", "limit", "data"],
+  "properties": {
+    "total": { "type": "integer" },
+    "page": { "type": "integer" },
+    "limit": { "type": "integer" },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "price", "category", "stock"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "type": "number" },
+          "category": { "type": "string" },
+          "stock": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

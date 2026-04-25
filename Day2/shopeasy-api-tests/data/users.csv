@@ -1,0 +1,4 @@
+email,password,name,expectedStatus
+testuser1@shopeasy.com,Pass1234,John Doe,201
+testuser2@shopeasy.com,Pass5678,Jane Smith,201
+testuser3@shopeasy.com,Pass9012,Bob Wilson,201

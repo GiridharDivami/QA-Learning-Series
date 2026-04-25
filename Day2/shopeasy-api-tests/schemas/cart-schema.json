@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "required": ["items", "subtotal", "itemCount"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["productId", "name", "price", "quantity"],
+        "properties": {
+          "productId": { "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "type": "number" },
+          "quantity": { "type": "integer" }
+        }
+      }
+    },
+    "subtotal": { "type": "number" },
+    "itemCount": { "type": "integer" }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["token", "userId", "message"],
+  "properties": {
+    "token": { "type": "string" },
+    "userId": { "type": "integer" },
+    "message": { "type": "string" }
+  }
+}

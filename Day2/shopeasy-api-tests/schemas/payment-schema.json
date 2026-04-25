@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": ["paymentId", "orderId", "method", "amount", "status", "processedAt"],
+  "properties": {
+    "paymentId": { "type": "string" },
+    "orderId": { "type": "string" },
+    "method": {
+      "type": "string",
+      "enum": ["credit_card", "debit_card", "upi", "net_banking"]
+    },
+    "amount": { "type": "number" },
+    "status": { "type": "string" },
+    "processedAt": { "type": "string" }
+  }
+}

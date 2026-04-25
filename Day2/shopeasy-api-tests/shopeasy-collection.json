@@ -1,0 +1,1474 @@
+{
+  "info": {
+    "name": "ShopEasy API Challenge",
+    "_postman_id": "shopeasy-challenge-001",
+    "description": "Day 2 API Testing Challenge — 12 endpoints, 24 tests (positive + negative), schema validation, and data-driven testing against the ShopEasy E-Commerce API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "adminEmail", "value": "admin@shopeasy.com" },
+    { "key": "adminPassword", "value": "password123" },
+    { "key": "authToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "productId", "value": "1" },
+    { "key": "orderId", "value": "" },
+    { "key": "orderId2", "value": "" },
+    { "key": "paymentId", "value": "" },
+    {
+      "key": "productSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"price\",\"category\",\"stock\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"price\":{\"type\":\"number\"},\"category\":{\"type\":\"string\"},\"stock\":{\"type\":\"integer\"}}}"
+    },
+    {
+      "key": "productListSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"total\",\"page\",\"limit\",\"data\"],\"properties\":{\"total\":{\"type\":\"integer\"},\"page\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"},\"data\":{\"type\":\"array\"}}}"
+    },
+    {
+      "key": "cartSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"items\",\"subtotal\",\"itemCount\"],\"properties\":{\"items\":{\"type\":\"array\"},\"subtotal\":{\"type\":\"number\"},\"itemCount\":{\"type\":\"integer\"}}}"
+    },
+    {
+      "key": "orderSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"orderId\",\"userId\",\"items\",\"total\",\"status\",\"createdAt\"],\"properties\":{\"orderId\":{\"type\":\"string\"},\"userId\":{\"type\":\"integer\"},\"items\":{\"type\":\"array\"},\"total\":{\"type\":\"number\"},\"status\":{\"type\":\"string\"},\"createdAt\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "paymentSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"paymentId\",\"orderId\",\"method\",\"amount\",\"status\",\"processedAt\"],\"properties\":{\"paymentId\":{\"type\":\"string\"},\"orderId\":{\"type\":\"string\"},\"method\":{\"type\":\"string\"},\"amount\":{\"type\":\"number\"},\"status\":{\"type\":\"string\"},\"processedAt\":{\"type\":\"string\"}}}"
+    },
+    {
+      "key": "loginResponseSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"token\",\"userId\",\"message\"],\"properties\":{\"token\":{\"type\":\"string\"},\"userId\":{\"type\":\"integer\"},\"message\":{\"type\":\"string\"}}}"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ===========================================",
+          "// BONUS: Collection-level Auto-Login Script",
+          "// ===========================================",
+          "const baseUrl = pm.collectionVariables.get('baseUrl');",
+          "const authToken = pm.collectionVariables.get('authToken');",
+          "const email = pm.collectionVariables.get('adminEmail');",
+          "const password = pm.collectionVariables.get('adminPassword');",
+          "",
+          "if ((!authToken || authToken === '') && email && email !== '') {",
+          "    pm.sendRequest({",
+          "        url: baseUrl + '/auth/login',",
+          "        method: 'POST',",
+          "        header: {",
+          "            'Content-Type': 'application/json',",
+          "            'Accept': 'application/json'",
+          "        },",
+          "        body: {",
+          "            mode: 'raw',",
+          "            raw: JSON.stringify({ email: email, password: password })",
+          "        }",
+          "    }, function (err, response) {",
+          "        if (!err && response.code === 200) {",
+          "            const jsonBody = response.json();",
+          "            pm.collectionVariables.set('authToken', jsonBody.token);",
+          "            pm.collectionVariables.set('userId', String(jsonBody.userId));",
+          "            console.log('Auto-login successful. Token: ' + jsonBody.token);",
+          "        }",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{authToken}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "User registration and login endpoints",
+      "item": [
+        {
+          "name": "1. Register User (Positive)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"testuser@shopeasy.com\",\n  \"password\": \"TestPass123\",\n  \"name\": \"Test User\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Use a unique email to avoid 409 on re-runs",
+                  "const uniqueEmail = 'testuser_' + Date.now() + '@shopeasy.com';",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.email = uniqueEmail;",
+                  "pm.request.body.raw = JSON.stringify(body);",
+                  "pm.collectionVariables.set('testUserEmail', uniqueEmail);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has userId', () => {",
+                  "    pm.expect(res).to.have.property('userId');",
+                  "    pm.expect(res.userId).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('User registered successfully');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1. Register User (Negative - Missing Fields)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"incomplete@shopeasy.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 for missing fields', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login (Positive)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@shopeasy.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has token', () => {",
+                  "    pm.expect(res).to.have.property('token');",
+                  "    pm.expect(res.token).to.be.a('string');",
+                  "    pm.expect(res.token).to.include('tok_');",
+                  "});",
+                  "",
+                  "pm.test('Response has userId', () => {",
+                  "    pm.expect(res).to.have.property('userId');",
+                  "    pm.expect(res.userId).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Login successful');",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('loginResponseSchema'));",
+                  "pm.test('Response matches Login schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});",
+                  "",
+                  "// Store auth token for subsequent requests",
+                  "pm.collectionVariables.set('authToken', res.token);",
+                  "pm.collectionVariables.set('userId', String(res.userId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login (Negative - Wrong Password)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@shopeasy.com\",\n  \"password\": \"wrongpassword\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 for wrong password', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "description": "Product listing and retrieval endpoints",
+      "item": [
+        {
+          "name": "3. List Products (Positive)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has pagination fields', () => {",
+                  "    pm.expect(res).to.have.property('total');",
+                  "    pm.expect(res).to.have.property('page');",
+                  "    pm.expect(res).to.have.property('limit');",
+                  "});",
+                  "",
+                  "pm.test('Response has data array with products', () => {",
+                  "    pm.expect(res).to.have.property('data');",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "    pm.expect(res.data.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('First product has required fields', () => {",
+                  "    const product = res.data[0];",
+                  "    pm.expect(product).to.have.property('id');",
+                  "    pm.expect(product).to.have.property('name');",
+                  "    pm.expect(product).to.have.property('price');",
+                  "    pm.expect(product).to.have.property('category');",
+                  "    pm.expect(product).to.have.property('stock');",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('productListSchema'));",
+                  "pm.test('Response matches Product List schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});",
+                  "",
+                  "// Store first product ID for later tests",
+                  "if (res.data.length > 0) {",
+                  "    pm.collectionVariables.set('productId', String(res.data[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. List Products (Negative - Non-existent Category)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products?category=nonexistent_category_xyz",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                { "key": "category", "value": "nonexistent_category_xyz" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200 (API does not reject invalid category)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response data is an empty array for invalid category', () => {",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "    pm.expect(res.data.length).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test('Total count is 0', () => {",
+                  "    pm.expect(res.total).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Get Product by ID (Positive)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "{{productId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const storedProductId = parseInt(pm.collectionVariables.get('productId'));",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Product ID matches requested ID', () => {",
+                  "    pm.expect(res.id).to.eql(storedProductId);",
+                  "});",
+                  "",
+                  "pm.test('Response has required product fields', () => {",
+                  "    pm.expect(res).to.have.property('name');",
+                  "    pm.expect(res).to.have.property('price');",
+                  "    pm.expect(res).to.have.property('category');",
+                  "    pm.expect(res).to.have.property('stock');",
+                  "});",
+                  "",
+                  "pm.test('Price is a positive number', () => {",
+                  "    pm.expect(res.price).to.be.a('number');",
+                  "    pm.expect(res.price).to.be.above(0);",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('productSchema'));",
+                  "pm.test('Response matches Product schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Get Product by ID (Negative - Non-existent)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent product', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "description": "Shopping cart operations — add, view, and remove items",
+      "item": [
+        {
+          "name": "5. Add to Cart (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"quantity\": 2\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart", "items"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Item added to cart');",
+                  "});",
+                  "",
+                  "pm.test('Response has cartTotal', () => {",
+                  "    pm.expect(res).to.have.property('cartTotal');",
+                  "    pm.expect(res.cartTotal).to.be.a('number');",
+                  "    pm.expect(res.cartTotal).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Add to Cart (Negative - Missing Product ID)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart", "items"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 for missing productId', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Get Cart (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cart",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has items array', () => {",
+                  "    pm.expect(res).to.have.property('items');",
+                  "    pm.expect(res.items).to.be.an('array');",
+                  "    pm.expect(res.items.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Response has subtotal and itemCount', () => {",
+                  "    pm.expect(res).to.have.property('subtotal');",
+                  "    pm.expect(res).to.have.property('itemCount');",
+                  "    pm.expect(res.subtotal).to.be.a('number');",
+                  "    pm.expect(res.itemCount).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Cart item has required fields', () => {",
+                  "    const item = res.items[0];",
+                  "    pm.expect(item).to.have.property('productId');",
+                  "    pm.expect(item).to.have.property('name');",
+                  "    pm.expect(item).to.have.property('price');",
+                  "    pm.expect(item).to.have.property('quantity');",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('cartSchema'));",
+                  "pm.test('Response matches Cart schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Get Cart (Negative - No Auth)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cart",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 without auth token', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Delete Cart Item (Positive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cart/items/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart", "items", "1"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Item removed from cart');",
+                  "});",
+                  "",
+                  "pm.test('Response has updated cartTotal', () => {",
+                  "    pm.expect(res).to.have.property('cartTotal');",
+                  "    pm.expect(res.cartTotal).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Delete Cart Item (Negative - Non-existent)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cart/items/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart", "items", "99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent cart item', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "description": "Order placement, retrieval, and cancellation",
+      "item": [
+        {
+          "name": "8. Place Order (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Setup: Add a product to cart before placing order",
+                  "const baseUrl = pm.collectionVariables.get('baseUrl');",
+                  "const token = pm.collectionVariables.get('authToken');",
+                  "",
+                  "pm.sendRequest({",
+                  "    url: baseUrl + '/cart/items',",
+                  "    method: 'POST',",
+                  "    header: {",
+                  "        'Content-Type': 'application/json',",
+                  "        'Authorization': 'Bearer ' + token",
+                  "    },",
+                  "    body: {",
+                  "        mode: 'raw',",
+                  "        raw: JSON.stringify({ productId: 2, quantity: 1 })",
+                  "    }",
+                  "}, function (err, response) {",
+                  "    if (!err) {",
+                  "        console.log('Cart setup complete for order placement');",
+                  "    }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has orderId', () => {",
+                  "    pm.expect(res).to.have.property('orderId');",
+                  "    pm.expect(res.orderId).to.be.a('string');",
+                  "    pm.expect(res.orderId).to.include('ORD-');",
+                  "});",
+                  "",
+                  "pm.test('Order status is pending', () => {",
+                  "    pm.expect(res.status).to.eql('pending');",
+                  "});",
+                  "",
+                  "pm.test('Response has total', () => {",
+                  "    pm.expect(res).to.have.property('total');",
+                  "    pm.expect(res.total).to.be.a('number');",
+                  "    pm.expect(res.total).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Order placed successfully');",
+                  "});",
+                  "",
+                  "// Store orderId for subsequent requests",
+                  "pm.collectionVariables.set('orderId', res.orderId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Place Order (Negative - Empty Cart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 for empty cart', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Get Order (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{orderId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const storedOrderId = pm.collectionVariables.get('orderId');",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Order ID matches requested ID', () => {",
+                  "    pm.expect(res.orderId).to.eql(storedOrderId);",
+                  "});",
+                  "",
+                  "pm.test('Response has required order fields', () => {",
+                  "    pm.expect(res).to.have.property('userId');",
+                  "    pm.expect(res).to.have.property('items');",
+                  "    pm.expect(res).to.have.property('total');",
+                  "    pm.expect(res).to.have.property('status');",
+                  "    pm.expect(res).to.have.property('createdAt');",
+                  "});",
+                  "",
+                  "pm.test('Order items is a non-empty array', () => {",
+                  "    pm.expect(res.items).to.be.an('array');",
+                  "    pm.expect(res.items.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('orderSchema'));",
+                  "pm.test('Response matches Order schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Get Order (Negative - Non-existent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/ORD-99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "ORD-99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent order', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Cancel Order (Positive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId2}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{orderId2}}", "cancel"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Setup: Add to cart and place a new order to cancel",
+                  "const baseUrl = pm.collectionVariables.get('baseUrl');",
+                  "const token = pm.collectionVariables.get('authToken');",
+                  "",
+                  "// Step 1: Add product to cart",
+                  "pm.sendRequest({",
+                  "    url: baseUrl + '/cart/items',",
+                  "    method: 'POST',",
+                  "    header: {",
+                  "        'Content-Type': 'application/json',",
+                  "        'Authorization': 'Bearer ' + token",
+                  "    },",
+                  "    body: {",
+                  "        mode: 'raw',",
+                  "        raw: JSON.stringify({ productId: 3, quantity: 1 })",
+                  "    }",
+                  "}, function (err, cartRes) {",
+                  "    if (!err) {",
+                  "        // Step 2: Place order",
+                  "        pm.sendRequest({",
+                  "            url: baseUrl + '/orders',",
+                  "            method: 'POST',",
+                  "            header: {",
+                  "                'Content-Type': 'application/json',",
+                  "                'Authorization': 'Bearer ' + token",
+                  "            }",
+                  "        }, function (err2, orderRes) {",
+                  "            if (!err2 && orderRes.code === 201) {",
+                  "                const orderData = orderRes.json();",
+                  "                pm.collectionVariables.set('orderId2', orderData.orderId);",
+                  "                console.log('Setup order for cancel: ' + orderData.orderId);",
+                  "            }",
+                  "        });",
+                  "    }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Order status is cancelled', () => {",
+                  "    pm.expect(res.status).to.eql('cancelled');",
+                  "});",
+                  "",
+                  "pm.test('Response has orderId', () => {",
+                  "    pm.expect(res).to.have.property('orderId');",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Order cancelled successfully');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Cancel Order (Negative - Non-existent)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/ORD-99999/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "ORD-99999", "cancel"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent order', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "description": "Payment processing and retrieval",
+      "item": [
+        {
+          "name": "11. Process Payment (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"method\": \"credit_card\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Dynamically set orderId in request body",
+                  "const orderId = pm.collectionVariables.get('orderId');",
+                  "const body = { orderId: orderId, method: 'credit_card' };",
+                  "pm.request.body.raw = JSON.stringify(body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has paymentId', () => {",
+                  "    pm.expect(res).to.have.property('paymentId');",
+                  "    pm.expect(res.paymentId).to.be.a('string');",
+                  "    pm.expect(res.paymentId).to.include('PAY-');",
+                  "});",
+                  "",
+                  "pm.test('Payment status is success', () => {",
+                  "    pm.expect(res.status).to.eql('success');",
+                  "});",
+                  "",
+                  "pm.test('Response has amount', () => {",
+                  "    pm.expect(res).to.have.property('amount');",
+                  "    pm.expect(res.amount).to.be.a('number');",
+                  "    pm.expect(res.amount).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Response has success message', () => {",
+                  "    pm.expect(res.message).to.eql('Payment processed');",
+                  "});",
+                  "",
+                  "// Store paymentId for subsequent requests",
+                  "pm.collectionVariables.set('paymentId', res.paymentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Process Payment (Negative - Missing Method)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"ORD-99999\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 for missing payment method', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Get Payment (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/{{paymentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "{{paymentId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const storedPaymentId = pm.collectionVariables.get('paymentId');",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Payment ID matches requested ID', () => {",
+                  "    pm.expect(res.paymentId).to.eql(storedPaymentId);",
+                  "});",
+                  "",
+                  "pm.test('Response has required payment fields', () => {",
+                  "    pm.expect(res).to.have.property('orderId');",
+                  "    pm.expect(res).to.have.property('method');",
+                  "    pm.expect(res).to.have.property('amount');",
+                  "    pm.expect(res).to.have.property('status');",
+                  "    pm.expect(res).to.have.property('processedAt');",
+                  "});",
+                  "",
+                  "pm.test('Payment method is credit_card', () => {",
+                  "    pm.expect(res.method).to.eql('credit_card');",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('paymentSchema'));",
+                  "pm.test('Response matches Payment schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Get Payment (Negative - Non-existent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/PAY-99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "PAY-99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent payment', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Data-Driven Tests",
+      "description": "Parameterized tests using CSV data files. Run separately with: npm run test:data-cart or npm run test:data-users",
+      "item": [
+        {
+          "name": "Data-Driven: Add to Cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"quantity\": {{quantity}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["cart", "items"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip if no CSV data provided (running in main suite)",
+                  "if (!pm.iterationData || !pm.iterationData.get('productName')) {",
+                  "    pm.request.url = pm.collectionVariables.get('baseUrl') + '/products';",
+                  "    pm.request.method = 'GET';",
+                  "    pm.request.body = undefined;",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip assertions if no CSV data",
+                  "if (!pm.iterationData || !pm.iterationData.get('productName')) {",
+                  "    pm.test('Skipped - run with CSV data: npm run test:data-cart', () => {",
+                  "        pm.response.to.have.status(200);",
+                  "    });",
+                  "} else {",
+                  "    const res = pm.response.json();",
+                  "    const expectedStatus = parseInt(pm.iterationData.get('expectedStatus'));",
+                  "    const productName = pm.iterationData.get('productName');",
+                  "    const quantity = pm.iterationData.get('quantity');",
+                  "",
+                  "    pm.test('Status code matches expected: ' + expectedStatus, () => {",
+                  "        pm.response.to.have.status(expectedStatus);",
+                  "    });",
+                  "",
+                  "    pm.test('Item added to cart: ' + productName + ' (qty: ' + quantity + ')', () => {",
+                  "        pm.expect(res.message).to.eql('Item added to cart');",
+                  "    });",
+                  "",
+                  "    pm.test('Response has cartTotal', () => {",
+                  "        pm.expect(res).to.have.property('cartTotal');",
+                  "        pm.expect(res.cartTotal).to.be.a('number');",
+                  "    });",
+                  "",
+                  "    pm.test('Response time is acceptable', () => {",
+                  "        pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Data-Driven: Register User",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"name\": \"{{name}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip if no CSV data provided (running in main suite)",
+                  "if (!pm.iterationData || !pm.iterationData.get('name')) {",
+                  "    pm.request.url = pm.collectionVariables.get('baseUrl') + '/health';",
+                  "    pm.request.method = 'GET';",
+                  "    pm.request.body = undefined;",
+                  "} else {",
+                  "    // Make email unique to avoid 409 on re-runs",
+                  "    const csvEmail = pm.iterationData.get('email');",
+                  "    const uniqueEmail = csvEmail.replace('@', '_' + Date.now() + '@');",
+                  "    const body = {",
+                  "        email: uniqueEmail,",
+                  "        password: pm.iterationData.get('password'),",
+                  "        name: pm.iterationData.get('name')",
+                  "    };",
+                  "    pm.request.body.raw = JSON.stringify(body);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip assertions if no CSV data",
+                  "if (!pm.iterationData || !pm.iterationData.get('name')) {",
+                  "    pm.test('Skipped - run with CSV data: npm run test:data-users', () => {",
+                  "        pm.response.to.have.status(200);",
+                  "    });",
+                  "} else {",
+                  "    const res = pm.response.json();",
+                  "    const expectedStatus = parseInt(pm.iterationData.get('expectedStatus'));",
+                  "    const name = pm.iterationData.get('name');",
+                  "    const email = pm.iterationData.get('email');",
+                  "",
+                  "    pm.test('Status code matches expected: ' + expectedStatus, () => {",
+                  "        pm.response.to.have.status(expectedStatus);",
+                  "    });",
+                  "",
+                  "    pm.test('User registered successfully: ' + name, () => {",
+                  "        pm.expect(res.message).to.eql('User registered successfully');",
+                  "    });",
+                  "",
+                  "    pm.test('Response has userId for: ' + email, () => {",
+                  "        pm.expect(res).to.have.property('userId');",
+                  "        pm.expect(res.userId).to.be.a('number');",
+                  "    });",
+                  "",
+                  "    pm.test('Response time is acceptable', () => {",
+                  "        pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
