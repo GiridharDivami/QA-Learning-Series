@@ -1,0 +1,14 @@
+{
+  "name": "petstore-api-tests",
+  "version": "1.0.0",
+  "description": "API Testing Challenge - Swagger Petstore (Day 2)",
+  "scripts": {
+    "test": "newman run petstore-collection.json -e petstore-environment.json -r cli,htmlextra --reporter-htmlextra-export reports/petstore-report.html --reporter-htmlextra-title \"Petstore API Test Report\"",
+    "test:data-pets": "newman run petstore-collection.json -e petstore-environment.json -d data/pets.csv --folder \"Data-Driven Tests\" -r cli,htmlextra --reporter-htmlextra-export reports/data-driven-pets-report.html --reporter-htmlextra-title \"Data-Driven Pet Tests\"",
+    "test:data-users": "newman run petstore-collection.json -e petstore-environment.json -d data/users.csv --folder \"Data-Driven Tests\" -r cli,htmlextra --reporter-htmlextra-export reports/data-driven-users-report.html --reporter-htmlextra-title \"Data-Driven User Tests\""
+  },
+  "devDependencies": {
+    "newman": "^6.1.0",
+    "newman-reporter-htmlextra": "^1.23.0"
+  }
+}

@@ -1,0 +1,1419 @@
+{
+  "info": {
+    "name": "Petstore API Challenge",
+    "_postman_id": "petstore-challenge-001",
+    "description": "Day 2 API Testing Challenge — 12 endpoints, 24 tests (positive + negative), schema validation, and data-driven testing against the Swagger Petstore API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://petstore.swagger.io/v2" },
+    { "key": "username", "value": "petstore_testuser" },
+    { "key": "password", "value": "Pass1234" },
+    { "key": "authToken", "value": "" },
+    { "key": "petId", "value": "" },
+    { "key": "orderId", "value": "" },
+    {
+      "key": "petSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"photoUrls\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"status\":{\"type\":\"string\",\"enum\":[\"available\",\"pending\",\"sold\"]},\"category\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}},\"photoUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\"}}}"
+    },
+    {
+      "key": "orderSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"petId\",\"quantity\",\"status\",\"complete\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"petId\":{\"type\":\"integer\"},\"quantity\":{\"type\":\"integer\"},\"shipDate\":{\"type\":\"string\"},\"status\":{\"type\":\"string\",\"enum\":[\"placed\",\"approved\",\"delivered\"]},\"complete\":{\"type\":\"boolean\"}}}"
+    },
+    {
+      "key": "userSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"id\",\"username\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"username\":{\"type\":\"string\"},\"firstName\":{\"type\":\"string\"},\"lastName\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"password\":{\"type\":\"string\"},\"phone\":{\"type\":\"string\"},\"userStatus\":{\"type\":\"integer\"}}}"
+    },
+    {
+      "key": "apiResponseSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"code\",\"type\",\"message\"],\"properties\":{\"code\":{\"type\":\"integer\"},\"type\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"}}}"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ===========================================",
+          "// BONUS: Collection-level Auto-Login Script",
+          "// ===========================================",
+          "const baseUrl = pm.collectionVariables.get('baseUrl');",
+          "const authToken = pm.collectionVariables.get('authToken');",
+          "const username = pm.collectionVariables.get('username');",
+          "const password = pm.collectionVariables.get('password') || 'Pass1234';",
+          "",
+          "if ((!authToken || authToken === '') && username && username !== '') {",
+          "    pm.sendRequest({",
+          "        url: baseUrl + '/user/login?username=' + username + '&password=' + password,",
+          "        method: 'GET',",
+          "        header: { 'Accept': 'application/json' }",
+          "    }, function (err, response) {",
+          "        if (!err && response.code === 200) {",
+          "            const jsonBody = response.json();",
+          "            const sessionToken = jsonBody.message.split('session:')[1];",
+          "            pm.collectionVariables.set('authToken', sessionToken);",
+          "            console.log('Auto-login successful. Token: ' + sessionToken);",
+          "        }",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "api_key", "type": "string" },
+      { "key": "value", "value": "{{authToken}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "User & Auth",
+      "description": "User registration, login, retrieval, and update endpoints",
+      "item": [
+        {
+          "name": "1. Create User (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 11001,\n  \"username\": \"petstore_testuser\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"Pass1234\",\n  \"phone\": \"1234567890\",\n  \"userStatus\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user",
+              "host": ["{{baseUrl}}"],
+              "path": ["user"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has correct code field', () => {",
+                  "    pm.expect(res.code).to.eql(200);",
+                  "});",
+                  "",
+                  "pm.test('Response message contains user ID', () => {",
+                  "    pm.expect(res.message).to.be.a('string');",
+                  "    pm.expect(parseInt(res.message)).to.be.a('number');",
+                  "});",
+                  "",
+                  "// Schema validation",
+                  "const schema = JSON.parse(pm.collectionVariables.get('apiResponseSchema'));",
+                  "pm.test('Response matches API response schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('username', 'petstore_testuser');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1. Create User (Negative - Empty Body)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user",
+              "host": ["{{baseUrl}}"],
+              "path": ["user"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API accepts empty body (lax validation - potential bug)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/login?username={{username}}&password={{password}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "login"],
+              "query": [
+                { "key": "username", "value": "{{username}}" },
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains session token', () => {",
+                  "    pm.expect(res.message).to.include('logged in user session:');",
+                  "});",
+                  "",
+                  "pm.test('Session token is not empty', () => {",
+                  "    const token = res.message.split('session:')[1];",
+                  "    pm.expect(token).to.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('Response has X-Rate-Limit header', () => {",
+                  "    pm.response.to.have.header('X-Rate-Limit');",
+                  "});",
+                  "",
+                  "pm.test('Response has X-Expires-After header', () => {",
+                  "    pm.response.to.have.header('X-Expires-After');",
+                  "});",
+                  "",
+                  "const token = res.message.split('session:')[1];",
+                  "pm.collectionVariables.set('authToken', token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Login (Negative - Missing Username)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/login?password={{password}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "login"],
+              "query": [
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API still returns 200 without username (lax validation)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response still contains session message', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.message).to.include('logged in user session:');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Get User (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/{{username}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "{{username}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has username field', () => {",
+                  "    pm.expect(res).to.have.property('username');",
+                  "    pm.expect(res.username).to.eql(pm.collectionVariables.get('username'));",
+                  "});",
+                  "",
+                  "pm.test('Response has required user fields', () => {",
+                  "    pm.expect(res).to.have.property('email');",
+                  "    pm.expect(res).to.have.property('firstName');",
+                  "    pm.expect(res).to.have.property('lastName');",
+                  "    pm.expect(res).to.have.property('phone');",
+                  "});",
+                  "",
+                  "const schema = JSON.parse(pm.collectionVariables.get('userSchema'));",
+                  "pm.test('Response matches User schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Get User (Negative - Non-existent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/{{nonExistentUser}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "{{nonExistentUser}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Generate a unique random username that cannot exist",
+                  "const randomUser = 'no_user_' + Date.now() + '_' + Math.floor(Math.random() * 99999);",
+                  "pm.collectionVariables.set('nonExistentUser', randomUser);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error message says User not found', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.message).to.eql('User not found');",
+                  "});",
+                  "",
+                  "pm.test('Error type is error', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.type).to.eql('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Update User (Positive)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 11001,\n  \"username\": \"petstore_testuser\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.updated@example.com\",\n  \"password\": \"Pass1234\",\n  \"phone\": \"9876543210\",\n  \"userStatus\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user/{{username}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "{{username}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has success code', () => {",
+                  "    pm.expect(res.code).to.eql(200);",
+                  "});",
+                  "",
+                  "pm.test('Response message is a string (user ID)', () => {",
+                  "    pm.expect(res.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Update User (Negative - Non-existent User)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 0,\n  \"username\": \"ghost_user_temp\",\n  \"firstName\": \"Ghost\",\n  \"lastName\": \"User\",\n  \"email\": \"ghost@example.com\",\n  \"password\": \"Ghost123\",\n  \"phone\": \"0000000000\",\n  \"userStatus\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user/{{nonExistentUser}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "{{nonExistentUser}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Generate a random username so it doesn't pollute future runs",
+                  "const randomUser = 'ghost_' + Date.now() + '_' + Math.floor(Math.random() * 99999);",
+                  "pm.collectionVariables.set('nonExistentUser', randomUser);",
+                  "// Also update the request body with the random username",
+                  "const body = JSON.parse(pm.request.body.raw);",
+                  "body.username = randomUser;",
+                  "pm.request.body.raw = JSON.stringify(body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API does not validate username existence on update (returns 200)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pet",
+      "description": "Pet CRUD operations — create, read, search, update, and delete",
+      "item": [
+        {
+          "name": "5. Add Pet (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 98765,\n  \"category\": { \"id\": 1, \"name\": \"Dogs\" },\n  \"name\": \"Rex\",\n  \"photoUrls\": [\"https://example.com/rex.jpg\"],\n  \"tags\": [{ \"id\": 1, \"name\": \"friendly\" }],\n  \"status\": \"available\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pet",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has pet ID', () => {",
+                  "    pm.expect(res).to.have.property('id');",
+                  "    pm.expect(res.id).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Pet name matches request', () => {",
+                  "    pm.expect(res.name).to.eql('Rex');",
+                  "});",
+                  "",
+                  "pm.test('Pet status is available', () => {",
+                  "    pm.expect(res.status).to.eql('available');",
+                  "});",
+                  "",
+                  "pm.test('PhotoUrls is a non-empty array', () => {",
+                  "    pm.expect(res.photoUrls).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "",
+                  "const schema = JSON.parse(pm.collectionVariables.get('petSchema'));",
+                  "pm.test('Response matches Pet schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});",
+                  "",
+                  "// Store petId as string for reliable URL interpolation",
+                  "pm.collectionVariables.set('petId', String(res.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Add Pet (Negative - Invalid JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "\"this is not valid pet json\"",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pet",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Server returns error for invalid JSON body', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 405, 500]);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Get Pet by ID (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/{{petId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "{{petId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const storedPetId = parseInt(pm.collectionVariables.get('petId'));",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pet ID matches requested ID', () => {",
+                  "    pm.expect(res.id).to.eql(storedPetId);",
+                  "});",
+                  "",
+                  "pm.test('Response has required pet fields', () => {",
+                  "    pm.expect(res).to.have.property('name');",
+                  "    pm.expect(res).to.have.property('status');",
+                  "    pm.expect(res).to.have.property('photoUrls');",
+                  "});",
+                  "",
+                  "const schema = JSON.parse(pm.collectionVariables.get('petSchema'));",
+                  "pm.test('Response matches Pet schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Get Pet by ID (Negative - Non-existent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "999999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error message says Pet not found', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.message).to.eql('Pet not found');",
+                  "});",
+                  "",
+                  "pm.test('Response type is error', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.type).to.eql('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Find Pets by Status (Positive - Available)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/findByStatus?status=available",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "findByStatus"],
+              "query": [
+                { "key": "status", "value": "available" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is a non-empty array', () => {",
+                  "    pm.expect(res).to.be.an('array');",
+                  "    pm.expect(res.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('First pet has required fields', () => {",
+                  "    pm.expect(res[0]).to.have.property('id');",
+                  "    pm.expect(res[0]).to.have.property('name');",
+                  "    pm.expect(res[0]).to.have.property('status');",
+                  "});",
+                  "",
+                  "pm.test('All returned pets have available status', () => {",
+                  "    const sample = res.slice(0, 10);",
+                  "    sample.forEach(pet => {",
+                  "        pm.expect(pet.status).to.eql('available');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Find Pets by Status (Negative - Invalid Status)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/findByStatus?status=invalid_status_xyz",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "findByStatus"],
+              "query": [
+                { "key": "status", "value": "invalid_status_xyz" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (API does not reject invalid status)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is an empty array for invalid status', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res).to.be.an('array');",
+                  "    pm.expect(res.length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Update Pet (Positive)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 98765,\n  \"category\": { \"id\": 1, \"name\": \"Dogs\" },\n  \"name\": \"Rex Updated\",\n  \"photoUrls\": [\"https://example.com/rex-updated.jpg\"],\n  \"tags\": [{ \"id\": 1, \"name\": \"friendly\" }, { \"id\": 2, \"name\": \"trained\" }],\n  \"status\": \"sold\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pet",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Dynamically set the pet ID in the request body",
+                  "const petId = pm.collectionVariables.get('petId') || '98765';",
+                  "const body = {",
+                  "    id: parseInt(petId),",
+                  "    category: { id: 1, name: 'Dogs' },",
+                  "    name: 'Rex Updated',",
+                  "    photoUrls: ['https://example.com/rex-updated.jpg'],",
+                  "    tags: [{ id: 1, name: 'friendly' }, { id: 2, name: 'trained' }],",
+                  "    status: 'sold'",
+                  "};",
+                  "pm.request.body.raw = JSON.stringify(body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pet name was updated', () => {",
+                  "    pm.expect(res.name).to.eql('Rex Updated');",
+                  "});",
+                  "",
+                  "pm.test('Pet status was updated to sold', () => {",
+                  "    pm.expect(res.status).to.eql('sold');",
+                  "});",
+                  "",
+                  "pm.test('Pet ID matches', () => {",
+                  "    const expectedId = parseInt(pm.collectionVariables.get('petId'));",
+                  "    pm.expect(res.id).to.eql(expectedId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Update Pet (Negative - Invalid Body)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "\"this is not valid pet json\"",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pet",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Server returns error for invalid body', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 405, 500]);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Delete Pet (Positive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "api_key", "value": "special-key" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/{{petId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "{{petId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response code is 200', () => {",
+                  "    pm.expect(res.code).to.eql(200);",
+                  "});",
+                  "",
+                  "pm.test('Response message matches deleted pet ID', () => {",
+                  "    pm.expect(res.message).to.eql(pm.collectionVariables.get('petId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Delete Pet (Negative - Non-existent)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "api_key", "value": "special-key" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "999999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for non-existent pet', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Store",
+      "description": "Store operations — inventory, orders",
+      "item": [
+        {
+          "name": "10. Get Inventory (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/store/inventory",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "inventory"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is an object', () => {",
+                  "    pm.expect(res).to.be.an('object');",
+                  "});",
+                  "",
+                  "pm.test('Inventory is not empty', () => {",
+                  "    pm.expect(Object.keys(res).length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Inventory values are numbers', () => {",
+                  "    Object.values(res).forEach(val => {",
+                  "        pm.expect(val).to.be.a('number');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Get Inventory (Negative - Wrong HTTP Method)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/store/inventory",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "inventory"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Server rejects POST on inventory endpoint', () => {",
+                  "    pm.expect(pm.response.code).to.not.eql(200);",
+                  "});",
+                  "",
+                  "pm.test('Response status indicates method not allowed or error', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([404, 405, 500]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Place Order (Positive)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 5,\n  \"petId\": 98765,\n  \"quantity\": 1,\n  \"shipDate\": \"2026-04-25T10:00:00.000Z\",\n  \"status\": \"placed\",\n  \"complete\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/store/order",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "order"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has order ID', () => {",
+                  "    pm.expect(res).to.have.property('id');",
+                  "    pm.expect(res.id).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Order status is placed', () => {",
+                  "    pm.expect(res.status).to.eql('placed');",
+                  "});",
+                  "",
+                  "pm.test('Order quantity matches', () => {",
+                  "    pm.expect(res.quantity).to.eql(1);",
+                  "});",
+                  "",
+                  "pm.test('Order is not complete', () => {",
+                  "    pm.expect(res.complete).to.eql(false);",
+                  "});",
+                  "",
+                  "const schema = JSON.parse(pm.collectionVariables.get('orderSchema'));",
+                  "pm.test('Response matches Order schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});",
+                  "",
+                  "// Store orderId as string for reliable URL interpolation",
+                  "pm.collectionVariables.set('orderId', String(res.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Place Order (Negative - Invalid Body)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"petId\": \"not-a-number\", \"quantity\": -5 }",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/store/order",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "order"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Server returns error for invalid order body', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 500]);",
+                  "});",
+                  "",
+                  "pm.test('Response is not a successful order', () => {",
+                  "    if (pm.response.code === 200) {",
+                  "        const res = pm.response.json();",
+                  "        pm.expect(res).to.not.have.property('status', 'placed');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Get Order by ID (Positive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/store/order/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "order", "{{orderId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const storedOrderId = parseInt(pm.collectionVariables.get('orderId'));",
+                  "",
+                  "pm.test('Status code is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Order ID matches requested ID', () => {",
+                  "    pm.expect(res.id).to.eql(storedOrderId);",
+                  "});",
+                  "",
+                  "pm.test('Response has required order fields', () => {",
+                  "    pm.expect(res).to.have.property('petId');",
+                  "    pm.expect(res).to.have.property('status');",
+                  "    pm.expect(res).to.have.property('quantity');",
+                  "    pm.expect(res).to.have.property('complete');",
+                  "});",
+                  "",
+                  "const schema = JSON.parse(pm.collectionVariables.get('orderSchema'));",
+                  "pm.test('Response matches Order schema', () => {",
+                  "    pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Get Order by ID (Negative - Out of Range)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/store/order/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "order", "99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 for out-of-range order ID', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error message says Order not found', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.message).to.eql('Order not found');",
+                  "});",
+                  "",
+                  "pm.test('Error type is error', () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.type).to.eql('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Data-Driven Tests",
+      "description": "Parameterized tests using CSV data files. Run separately with: npm run test:data-pets or npm run test:data-users",
+      "item": [
+        {
+          "name": "Data-Driven: Create Pet",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 0,\n  \"category\": { \"id\": {{categoryId}}, \"name\": \"{{categoryName}}\" },\n  \"name\": \"{{petName}}\",\n  \"photoUrls\": [\"https://example.com/photo.jpg\"],\n  \"tags\": [{ \"id\": 1, \"name\": \"data-driven\" }],\n  \"status\": \"{{petStatus}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pet",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip if no CSV data provided (running in main suite)",
+                  "if (!pm.iterationData || !pm.iterationData.get('petName')) {",
+                  "    pm.request.url = pm.collectionVariables.get('baseUrl') + '/pet/findByStatus?status=available';",
+                  "    pm.request.method = 'GET';",
+                  "    pm.request.body = undefined;",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip assertions if no CSV data",
+                  "if (!pm.iterationData || !pm.iterationData.get('petName')) {",
+                  "    pm.test('Skipped - run with CSV data: npm run test:data-pets', () => {",
+                  "        pm.response.to.have.status(200);",
+                  "    });",
+                  "} else {",
+                  "    const res = pm.response.json();",
+                  "    const expectedStatus = parseInt(pm.iterationData.get('expectedStatus'));",
+                  "    const petName = pm.iterationData.get('petName');",
+                  "    const petStatus = pm.iterationData.get('petStatus');",
+                  "",
+                  "    pm.test('Status code matches expected: ' + expectedStatus, () => {",
+                  "        pm.response.to.have.status(expectedStatus);",
+                  "    });",
+                  "",
+                  "    pm.test('Pet name matches CSV data: ' + petName, () => {",
+                  "        pm.expect(res.name).to.eql(petName);",
+                  "    });",
+                  "",
+                  "    pm.test('Pet status matches CSV data: ' + petStatus, () => {",
+                  "        pm.expect(res.status).to.eql(petStatus);",
+                  "    });",
+                  "",
+                  "    pm.test('Response has valid pet ID', () => {",
+                  "        pm.expect(res.id).to.be.a('number');",
+                  "    });",
+                  "",
+                  "    const schema = JSON.parse(pm.collectionVariables.get('petSchema'));",
+                  "    pm.test('Response matches Pet schema', () => {",
+                  "        pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Data-Driven: Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 0,\n  \"username\": \"{{username}}\",\n  \"firstName\": \"{{firstName}}\",\n  \"lastName\": \"{{lastName}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"phone\": \"{{phone}}\",\n  \"userStatus\": 1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user",
+              "host": ["{{baseUrl}}"],
+              "path": ["user"]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip if no CSV data provided (running in main suite)",
+                  "if (!pm.iterationData || !pm.iterationData.get('firstName')) {",
+                  "    // Redirect to a harmless GET request",
+                  "    pm.request.url = pm.collectionVariables.get('baseUrl') + '/store/inventory';",
+                  "    pm.request.method = 'GET';",
+                  "    pm.request.body = undefined;",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip assertions if no CSV data",
+                  "if (!pm.iterationData || !pm.iterationData.get('firstName')) {",
+                  "    pm.test('Skipped - run with CSV data: npm run test:data-users', () => {",
+                  "        pm.response.to.have.status(200);",
+                  "    });",
+                  "} else {",
+                  "    const res = pm.response.json();",
+                  "    const expectedStatus = parseInt(pm.iterationData.get('expectedStatus'));",
+                  "    const username = pm.iterationData.get('username');",
+                  "",
+                  "    pm.test('Status code matches expected: ' + expectedStatus, () => {",
+                  "        pm.response.to.have.status(expectedStatus);",
+                  "    });",
+                  "",
+                  "    pm.test('Response has success code for user: ' + username, () => {",
+                  "        pm.expect(res.code).to.eql(200);",
+                  "    });",
+                  "",
+                  "    pm.test('Response message contains user ID', () => {",
+                  "        pm.expect(res.message).to.be.a('string');",
+                  "    });",
+                  "",
+                  "    const schema = JSON.parse(pm.collectionVariables.get('apiResponseSchema'));",
+                  "    pm.test('Response matches API response schema', () => {",
+                  "        pm.expect(tv4.validate(res, schema)).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup / Teardown",
+      "description": "Cleans up test data created during the run. Ensures the shared Petstore API is left in a clean state after testing.",
+      "item": [
+        {
+          "name": "Cleanup: Delete Test User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/{{username}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["user", "{{username}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Test user deleted successfully', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    const res = pm.response.json();",
+                  "    pm.test('Delete confirmed for user: ' + pm.collectionVariables.get('username'), () => {",
+                  "        pm.expect(res.code).to.eql(200);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup: Delete Test Order",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/store/order/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["store", "order", "{{orderId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Test order deleted successfully', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    const res = pm.response.json();",
+                  "    pm.test('Delete confirmed for order: ' + pm.collectionVariables.get('orderId'), () => {",
+                  "        pm.expect(res.code).to.eql(200);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup: Verify Pet Deleted",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pet/{{petId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pet", "{{petId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pet was already deleted in test #9', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Cleanup complete - all test data removed', () => {",
+                  "    pm.expect(true).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

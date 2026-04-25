@@ -1,0 +1,4 @@
+username,firstName,lastName,email,password,phone,expectedStatus
+testuser1,John,Doe,john@example.com,Pass1234,1234567890,200
+testuser2,Jane,Smith,jane@example.com,Pass5678,0987654321,200
+testuser3,Bob,Wilson,bob@example.com,Pass9012,5551234567,200

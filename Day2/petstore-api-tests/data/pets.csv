@@ -1,0 +1,5 @@
+petName,petStatus,categoryName,categoryId,expectedStatus
+Rex,available,Dogs,1,200
+Whiskers,pending,Cats,2,200
+Goldie,sold,Fish,3,200
+Polly,available,Birds,4,200
